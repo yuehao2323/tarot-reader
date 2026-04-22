@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星语塔罗 - AI智能占卜</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg: #05020a;
+            --surface: #120b24;
+            --accent: #d4af37;
+            --text: #e0d7ff;
+            --glass: rgba(20, 10, 40, 0.7);
+            --font-serif: 'Georgia', 'Noto Serif SC', serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .mystic-title {
+            font-family: var(--font-serif);
+            font-weight: bold;
+        }
+
+        /* 旋转背景星空 */
+        .stars-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: radial-gradient(circle at 50% 50%, #1a1033 0%, #05020a 100%);
+            overflow: hidden;
+        }
+
+        .stars-container::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 10px),
+                radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 5px);
+            background-size: 200px 200px, 350px 350px;
+            background-position: 0 0, 40px 60px;
+            opacity: 0.2;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: twinkle var(--duration) infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* 3D 卡牌设计 */
+        .card-container {
+            perspective: 1000px;
+            width: 160px;
+            height: 260px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        
+        @media (max-width: 640px) {
+            .card-container {
+                width: 120px;
+                height: 200px;
+            }
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-inner.is-reversed {
+            transform: rotateY(180deg) rotateZ(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            border: 2px solid var(--accent);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, #1e1242, #0d061a);
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.1) 0%, transparent 60%),
+                url('https://www.transparenttextures.com/patterns/dark-matter.png');
+        }
+
+        .card-back::after {
+            content: '✧';
+            font-size: 3rem;
+            color: var(--accent);
+            opacity: 0.6;
+            text-shadow: 0 0 15px var(--accent);
+        }
+
+        .card-front {
+            background: #0d061a;
+            color: var(--text);
+            transform: rotateY(180deg);
+        }
+
+        /* 凯尔特十字布局 */
+        .layout-celtic {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        /* 玻璃拟化 */
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 16px;
+        }
+
+        .btn-mystic {
+            background: linear-gradient(135deg, #1e1242, #0d061a);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 12px 32px;
+            border-radius: 999px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .btn-mystic:hover {
+            background: var(--accent);
+            color: var(--bg);
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px var(--accent);
+        }
+
+        /* 打字动画 */
+        .typing-effect::after {
+            content: '|';
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .hidden { display: none !important; }
+
+        /* 抽牌后的粒子飞出感 */
+        .draw-animation {
+            animation: flyIn 0.6s ease-out forwards;
+        }
+
+        @keyframes flyIn {
+            from { opacity: 0; transform: scale(0.5) translateY(100px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Loading dots animation from theme */
+        .loading-dots:after {
+            content: '...';
+            animation: dots 1.5s steps(5, end) infinite;
+        }
+        @keyframes dots {
+            0%, 20% { color: rgba(0,0,0,0); text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0); }
+            40% { color: var(--accent); text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0); }
+            60% { text-shadow: .25em 0 0 var(--accent), .5em 0 0 rgba(0,0,0,0); }
+            80%, 100% { text-shadow: .25em 0 0 var(--accent), .5em 0 0 var(--accent); }
+        }
+    </style>
+</head>
+<body>
+    <div class="stars-container" id="stars"></div>
+
+    <!-- 首页 -->
+    <div id="screen-home" class="flex flex-col items-center justify-center min-h-screen p-6 text-center">
+        <div class="mb-8 animate-pulse">
+            <i data-lucide="sparkles" class="w-16 h-16 text-yellow-400 mx-auto"></i>
+        </div>
+        <h1 class="mystic-title text-6xl md:text-7xl text-[var(--accent)] mb-4 drop-shadow-[0_0_20px_rgba(212,175,55,0.4)]">星语塔罗</h1>
+        <p class="text-xl md:text-2xl text-purple-200 mb-12 tracking-widest opacity-80">倾听命运的低语 · 寻找内心的答案</p>
+        
+        <div class="glass-panel p-8 max-w-lg w-full mb-12">
+            <p class="text-gray-300 leading-relaxed italic">
+                “宇宙万物皆有回响，
+                当你真诚发问时，
+                塔罗牌将成为你与潜意识对话的桥梁。”
+            </p>
+        </div>
+
+        <button onclick="router.go('draw-setup')" class="btn-mystic text-lg px-12 py-4">
+            开启占卜之门
+        </button>
+    </div>
+
+    <!-- 模式选择与问题输入 -->
+    <div id="screen-draw-setup" class="hidden min-h-screen py-16 px-4 flex flex-col items-center">
+        <h2 class="text-3xl font-bold text-yellow-500 mb-8 flex items-center gap-2">
+            <i data-lucide="moon" class="w-8 h-8"></i> 祈愿与布局
+        </h2>
+
+        <div class="glass-panel w-full max-w-2xl p-8 mb-8">
+            <label class="block text-purple-200 mb-4 text-lg">你此刻困惑的问题是？（可选）</label>
+            <textarea id="user-question" 
+                class="w-full bg-slate-900 border border-purple-500/30 rounded-lg p-4 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 h-32 placeholder-gray-600 mb-8"
+                placeholder="例如：我最近的感情运势如何？这份工作值得坚持吗？"></textarea>
+
+            <label class="block text-purple-200 mb-4 text-lg">选择你的占卜牌阵</label>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="mode-card glass-panel p-4 cursor-pointer hover:bg-purple-900/30 transition-all border-l-4 border-l-purple-500" data-mode="single">
+                    <h3 class="font-bold text-yellow-400">单张牌（今日运势）</h3>
+                    <p class="text-xs text-gray-400">快问快答，获取当下的核心启示。</p>
+                </div>
+                <div class="mode-card glass-panel p-4 cursor-pointer hover:bg-purple-900/30 transition-all" data-mode="three">
+                    <h3 class="font-bold text-yellow-400">圣三一（过去/现在/未来）</h3>
+                    <p class="text-xs text-gray-400">穿越时间线，看清事情的起因与趋势。</p>
+                </div>
+                <div class="mode-card glass-panel p-4 cursor-pointer hover:bg-purple-900/30 transition-all" data-mode="celtic">
+                    <h3 class="font-bold text-yellow-400">凯尔特十字（全视角）</h3>
+                    <p class="text-xs text-gray-400">10张牌深度解析，适合复杂的人生抉择。</p>
+                </div>
+                <div class="mode-card glass-panel p-4 cursor-pointer hover:bg-purple-900/30 transition-all" data-mode="free">
+                    <h3 class="font-bold text-yellow-400">自由抽卡</h3>
+                    <p class="text-xs text-gray-400">随心而动，抽取1-10张卡牌。</p>
+                </div>
+            </div>
+        </div>
+
+        <button id="btn-start-drawing" class="btn-mystic px-16">
+            进入静心状态
+        </button>
+    </div>
+
+    <!-- 抽牌界面 -->
+    <div id="screen-draw" class="hidden min-h-screen py-10 px-4 flex flex-col items-center">
+        <div id="draw-info" class="text-center mb-8">
+            <h2 class="text-3xl font-bold text-yellow-500 mb-2">闭上双眼，深呼吸</h2>
+            <p id="draw-count-status" class="text-purple-300">请凭借直觉感应，选择你的卡牌</p>
+        </div>
+
+        <div id="card-selection-area" class="flex flex-wrap justify-center gap-6 max-w-6xl mb-12 relative min-h-[400px]">
+            <div id="deck-view" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-8 gap-4">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+
+        <div id="selected-preview" class="hidden w-full max-w-4xl glass-panel p-6 mb-8 flex flex-wrap justify-center gap-4">
+            <!-- 选中的牌预览 -->
+        </div>
+
+        <button id="btn-reveal" class="btn-mystic hidden px-16">
+            揭晓命运
+        </button>
+    </div>
+
+    <!-- 解读界面 -->
+    <div id="screen-result" class="hidden min-h-screen py-16 px-4 max-w-5xl mx-auto">
+        <div class="text-center mb-12">
+            <h2 class="text-4xl font-bold text-yellow-500 mb-4 mystic-title">星启示语</h2>
+            <p id="result-question" class="text-gray-400 italic mb-2"></p>
+            <div class="w-24 h-1 bg-yellow-600 mx-auto rounded-full"></div>
+        </div>
+
+        <div id="result-cards" class="flex flex-wrap justify-center gap-8 mb-16">
+            <!-- 结果卡牌 -->
+        </div>
+
+        <div id="ai-loading" class="text-center p-12 glass-panel mb-16 animate-pulse">
+            <i data-lucide="refresh-cw" class="w-12 h-12 text-purple-400 mx-auto mb-4 animate-spin"></i>
+            <p class="text-xl text-purple-200">正在链接命运之网，为您解码星象<span class="loading-dots"></span></p>
+        </div>
+
+        <div id="ai-interpretation" class="hidden glass-panel p-8 mb-16 relative overflow-hidden">
+             <div class="absolute top-0 right-0 p-4 opacity-10">
+                <i data-lucide="quote" class="w-24 h-24 text-yellow-500"></i>
+             </div>
+             <div id="interpretation-content" class="prose prose-invert max-w-none text-gray-200 leading-relaxed text-lg">
+                 <!-- 动态生成解读内容 -->
+             </div>
+        </div>
+
+        <div class="flex justify-center gap-6">
+            <button onclick="router.go('home')" class="bg-gray-800 hover:bg-gray-700 text-white px-8 py-3 rounded-full transition-all flex items-center gap-2">
+                <i data-lucide="home" class="w-5 h-5"></i> 返回首页
+            </button>
+            <button onclick="router.go('draw-setup')" class="btn-mystic">
+                重新占卜
+            </button>
+        </div>
+    </div>
+
+    <!-- 底部装饰 -->
+    <footer class="py-8 text-center text-gray-600 text-sm opacity-50">
+        <p>© 2026 星语塔罗 · 命运的答案在你自己手中</p>
+    </footer>
+
+    <script>
+        // --- 核心数据库：78张塔罗牌 ---
+        const CARDS_DB = [
+            // 大阿尔卡那 (22张)
+            { id: 0, name: "愚者", nameEn: "The Fool", type: "Major", keywords: ["冒险", "单纯", "开端", "自由"], upright: "新的旅程开始，充满希望与冒险精神，放下恐惧，勇敢前行。", reversed: "草率的决定，不考虑后果，缺乏计划导致风险增加。" },
+            { id: 1, name: "魔术师", nameEn: "The Magician", type: "Major", keywords: ["创造力", "能力", "专注", "行动"], upright: "掌握了所有必要的资源，只要专注就能将想法转化为现实。", reversed: "能力被滥用，心存欺骗，或是空有才华却无法付诸行动。" },
+            { id: 2, name: "女祭司", nameEn: "The High Priestess", type: "Major", keywords: ["直觉", "潜意识", "神秘", "智慧"], upright: "倾听内心的声音，潜意识正引导你，有些事现在还不到揭晓之时。", reversed: "忽视直觉，内心浮躁，隐藏的秘密可能导致混乱。" },
+            { id: 3, name: "皇后", nameEn: "The Empress", type: "Major", keywords: ["丰收", "母性", "美", "自然"], upright: "繁荣与生命力的象征，创意正在开花结果，情感生活充实。", reversed: "创造力受阻，过度依赖他人，资源匮乏或关系不顺。" },
+            { id: 4, name: "皇帝", nameEn: "The Emperor", type: "Major", keywords: ["权威", "结构", "稳定", "父性"], upright: "建立秩序，通过坚定的意志力和纪律获得成功，掌控全局。", reversed: "独断专行，缺乏灵活性，因固执导致权力流失。" },
+            { id: 5, name: "教皇", nameEn: "The Hierophant", type: "Major", keywords: ["传统", "教育", "信仰", "指引"], upright: "寻求传统方式的帮助，遵循既定规则，可能遇到导师或开启学习。", reversed: "挑战权威，这种束缚已不再适用，寻求打破常规的路径。" },
+            { id: 6, name: "恋人", nameEn: "The Lovers", type: "Major", keywords: ["关系", "选择", "价值观", "和谐"], upright: "深刻的情感连接，面临人生重要的抉择，需寻求价值观的一致。", reversed: "关系失衡，面临诱惑，决策时内心充满冲突。" },
+            { id: 7, name: "战车", nameEn: "The Chariot", type: "Major", keywords: ["意志", "胜利", "进取", "自律"], upright: "通过坚强的意志克服困难，目标清晰，正在通往成功的快车道上。", reversed: "失去方向感，情绪失控导致进度受阻，缺乏自律。" },
+            { id: 8, name: "力量", nameEn: "Strength", type: "Major", keywords: ["勇气", "柔韧", "内心自控", "同情"], upright: "以内在的温柔服人，通过耐心而非暴力化解冲突，极其坚韧。", reversed: "缺乏自信，被野性情绪支配，感到软弱无力。" },
+            { id: 9, name: "隐士", nameEn: "The Hermit", type: "Major", keywords: ["内省", "孤独", "寻求真理", "指引"], upright: "向内探索，寻求真相，暂时的退缩是为了更清晰的未来方向。", reversed: "过度孤独导致孤癖，拒绝外界建议，陷入思想的死胡同。" },
+            { id: 10, name: "命运之轮", nameEn: "Wheel of Fortune", type: "Major", keywords: ["变动", "运气", "周期", "机遇"], upright: "好运降临，业力轮转，接受无法改变的变化，顺势而为。", reversed: "运气低迷，拒绝改变导致挫败，感到命运的不公。" },
+            { id: 11, name: "正义", nameEn: "Justice", type: "Major", keywords: ["公平", "因果", "决定", "平衡"], upright: "公正的裁决，事情会有公平的结果，需理智权衡利弊。", reversed: "不公平的对待，推卸责任，因判断不周而付出代价。" },
+            { id: 12, name: "倒吊人", nameEn: "The Hanged Man", type: "Major", keywords: ["牺牲", "换位思考", "停滞", "顿悟"], upright: "换个角度看世界，暂时的牺牲会换来长远的智慧，接纳停滞。", reversed: "无谓的牺牲，拒绝换位思考，陷入停滞却无所获。" },
+            { id: 13, name: "死神", nameEn: "Death", type: "Major", keywords: ["结束", "转化", "告别", "新生"], upright: "旧事物的终结，虽伴随痛苦但这是新生的开始，必须放下过去。", reversed: "固执地抓住过去，恐惧改变，导致痛苦的过程延长。" },
+            { id: 14, name: "节制", nameEn: "Temperance", type: "Major", keywords: ["平衡", "适度", "融合", "耐心"], upright: "寻找中间道路，将不同要素完美融合，情绪与理性的和谐。", reversed: "极端行为，生活失衡，沟通不畅，缺乏调节能力。" },
+            { id: 15, name: "恶魔", nameEn: "The Devil", type: "Major", keywords: ["束缚", "欲望", "成瘾", "幻觉"], upright: "被物质或负面欲望束缚，感到无力逃脱，应警惕内心的阴暗面。", reversed: "意识到枷锁的存在，开始尝试打破束缚，寻求自由。" },
+            { id: 16, name: "高塔", nameEn: "The Tower", type: "Major", keywords: ["剧变", "崩溃", "启示", "灾难"], upright: "突如其来的剧变，虚假的信念坍塌，虽然毁灭但带来了残酷的真相。", reversed: "拖延必然的崩溃，在废墟中徘徊，小灾小难不断。" },
+            { id: 17, name: "星星", nameEn: "The Star", type: "Major", keywords: ["希望", "治愈", "灵感", "宁静"], upright: "在黑暗后的宁静，充满希望与灵感，身心得到深刻的治愈。", reversed: "失望，缺乏信心，感到与灵魂的链接断裂。" },
+            { id: 18, name: "月亮", nameEn: "The Moon", type: "Major", keywords: ["不安", "幻觉", "本能", "潜伏"], upright: "充满迷信与不安，真相被遮掩，需直面内心的恐惧。注意直觉。", reversed: "疑虑消除，真相大白，从困惑中清醒过来。" },
+            { id: 19, name: "太阳", nameEn: "The Sun", type: "Major", keywords: ["成功", "活力", "喜悦", "真理"], upright: "至高无上的成功与快乐，充满能量，所有的努力都得到了光明的回报。", reversed: "暂时的遮蔽，虽然有成功但不够彻底，需要更多热情。" },
+            { id: 20, name: "审判", nameEn: "Judgement", type: "Major", keywords: ["觉醒", "重生", "决断", "感召"], upright: "听到了内心的呼唤，过去的业力得到清算，迎来重生的契机。", reversed: "拒绝反思，延后的决定，再次错失改变命运的机会。" },
+            { id: 21, name: "世界", nameEn: "The World", type: "Major", keywords: ["完成", "圆满", "集成", "旅行"], upright: "一个周期的完美结束，获得了全面的成功，感到心满意足。", reversed: "接近成功但功亏一篑，缺乏完整感，事情尚未尘埃落定。" },
+        ];
+
+        // 自动补充小阿尔卡那数据
+        const SUITS = [
+            { key: 'Wands', name: '权杖', attr: '火' },
+            { key: 'Cups', name: '圣杯', attr: '水' },
+            { key: 'Swords', name: '宝剑', attr: '风' },
+            { key: 'Pentacles', name: '钱币', attr: '土' }
+        ];
+        const RANKS = ['Ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Page', 'Knight', 'Queen', 'King'];
+        const RANK_NAMES = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '侍从', '骑士', '王后', '国王'];
+
+        SUITS.forEach(suit => {
+            RANKS.forEach((rank, idx) => {
+                const name = suit.name + RANK_NAMES[idx];
+                let keywords = [];
+                let upright = "";
+                let reversed = "";
+                if (suit.key === 'Wands') { keywords = ["能量", "激情"]; upright = `${name}象征新的行动力。`; reversed = `${name}逆位暗示精力的枯竭。`; }
+                else if (suit.key === 'Cups') { keywords = ["爱", "关系"]; upright = `${name}预示情感的流动。`; reversed = `${name}逆位预示幻想破灭。`; }
+                else if (suit.key === 'Swords') { keywords = ["理智", "言辞"]; upright = `${name}代表清晰思维。`; reversed = `${name}逆位暗示沟通扭曲。`; }
+                else { keywords = ["物质", "工作"]; upright = `${name}意味着物质积累。`; reversed = `${name}逆位提醒关注开支。`; }
+
+                CARDS_DB.push({
+                    id: CARDS_DB.length, name: name, nameEn: `${rank} of ${suit.key}`,
+                    type: "Minor", suit: suit.key, rank: rank,
+                    keywords: keywords, upright: upright, reversed: reversed
+                });
+            });
+        });
+
+        const state = { currentScreen: 'home', question: '', mode: 'single', selectedCards: [] };
+
+        const router = {
+            go(screenId) {
+                document.querySelectorAll('[id^="screen-"]').forEach(el => el.classList.add('hidden'));
+                const target = document.getElementById(`screen-${screenId}`);
+                if (target) {
+                    target.classList.remove('hidden');
+                    state.currentScreen = screenId;
+                    this.onEnter(screenId);
+                }
+            },
+            onEnter(screenId) {
+                if (screenId === 'draw-setup') initDrawSetup();
+                else if (screenId === 'draw') startDrawing();
+                else if (screenId === 'result') showResult();
+            }
+        };
+
+        function initStars() {
+            const container = document.getElementById('stars');
+            for (let i = 0; i < 150; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const size = Math.random() * 2 + 1;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.left = `${Math.random() * 100}%`;
+                star.style.top = `${Math.random() * 100}%`;
+                star.style.setProperty('--duration', `${Math.random() * 3 + 2}s`);
+                container.appendChild(star);
+            }
+        }
+
+        function initDrawSetup() {
+            const modeCards = document.querySelectorAll('.mode-card');
+            modeCards.forEach(card => {
+                card.onclick = () => {
+                    modeCards.forEach(c => c.classList.remove('border-l-4', 'border-l-purple-500'));
+                    card.classList.add('border-l-4', 'border-l-purple-500');
+                    state.mode = card.dataset.mode;
+                };
+            });
+            document.getElementById('btn-start-drawing').onclick = () => {
+                state.question = document.getElementById('user-question').value.trim();
+                router.go('draw');
+            };
+        }
+
+        function startDrawing() {
+            state.selectedCards = [];
+            const deckView = document.getElementById('deck-view');
+            const preview = document.getElementById('selected-preview');
+            const btnReveal = document.getElementById('btn-reveal');
+            const status = document.getElementById('draw-count-status');
+            deckView.innerHTML = ''; preview.innerHTML = '';
+            preview.classList.add('hidden'); btnReveal.classList.add('hidden');
+            const targetCount = state.mode === 'single' ? 1 : state.mode === 'three' ? 3 : state.mode === 'celtic' ? 10 : 3;
+            status.textContent = `当前需选择 ${targetCount} 张牌`;
+            for (let i = 0; i < 24; i++) {
+                const card = createBackCard(i, () => {
+                    if (state.selectedCards.length < targetCount) {
+                        state.selectedCards.push(drawRandomCard());
+                        updateSelectedUI();
+                        if (state.selectedCards.length === targetCount) {
+                            btnReveal.classList.remove('hidden');
+                            status.textContent = "已选定，请揭晓灵思";
+                        }
+                    }
+                });
+                deckView.appendChild(card);
+            }
+            btnReveal.onclick = () => router.go('result');
+        }
+
+        function createBackCard(idx, onClick) {
+            const container = document.createElement('div');
+            container.className = 'card-container';
+            container.innerHTML = `<div class="card-inner"><div class="card-face card-back"></div></div>`;
+            container.onclick = () => {
+                if (!container.dataset.selected) {
+                    container.dataset.selected = "true";
+                    container.style.opacity = "0.3";
+                    container.style.pointerEvents = "none";
+                    onClick();
+                }
+            };
+            return container;
+        }
+
+        function drawRandomCard() {
+            let randomIdx;
+            do { randomIdx = Math.floor(Math.random() * CARDS_DB.length); }
+            while (state.selectedCards.some(c => c.id === randomIdx));
+            return { ...CARDS_DB[randomIdx], isReversed: Math.random() > 0.5 };
+        }
+
+        function updateSelectedUI() {
+            const preview = document.getElementById('selected-preview');
+            preview.classList.remove('hidden');
+            preview.innerHTML = '';
+            state.selectedCards.forEach((c, idx) => {
+                const dot = document.createElement('div');
+                dot.className = "w-10 h-16 bg-purple-500/20 border border-purple-500 rounded flex items-center justify-center text-yellow-500 font-bold animate-bounce";
+                dot.textContent = idx + 1;
+                preview.appendChild(dot);
+            });
+        }
+
+        function showResult() {
+            const resultCards = document.getElementById('result-cards');
+            const resultQ = document.getElementById('result-question');
+            const aiLoading = document.getElementById('ai-loading');
+            const aiInterpretation = document.getElementById('ai-interpretation');
+            const interpretationContent = document.getElementById('interpretation-content');
+            resultCards.innerHTML = '';
+            aiInterpretation.classList.add('hidden'); aiLoading.classList.remove('hidden');
+            resultQ.textContent = state.question ? `“${state.question}”` : "无名之惑，命运之解";
+            state.selectedCards.forEach((card, idx) => {
+                const cardEl = createResultCard(card, idx);
+                resultCards.appendChild(cardEl);
+                setTimeout(() => {
+                    cardEl.querySelector('.card-inner').classList.add(card.isReversed ? 'is-reversed' : 'is-flipped');
+                }, 500 + idx * 400);
+            });
+            setTimeout(() => generateAIInterpretation(), 3000);
+        }
+
+        function createResultCard(card, idx) {
+            const container = document.createElement('div');
+            container.className = 'card-container draw-animation';
+            const pos = getPositionName(idx);
+            container.innerHTML = `
+                <div class="card-inner">
+                    <div class="card-face card-back"></div>
+                    <div class="card-face card-front relative flex flex-col justify-between items-center py-4">
+                        <div class="text-[10px] text-[var(--accent)] font-bold uppercase tracking-widest opacity-70">${card.type}</div>
+                        <div class="flex flex-col items-center">
+                            <div class="text-xl font-bold text-[var(--text)]">${card.name}</div>
+                            <div class="text-[8px] text-gray-400 italic mb-2">${card.nameEn}</div>
+                            <div class="text-xs text-[var(--accent)] bg-[var(--surface)] px-3 py-1 rounded-full border border-[var(--accent)]/30 mb-2">
+                                ${card.isReversed ? '逆位' : '正位'}
+                            </div>
+                        </div>
+                        <div class="text-[11px] text-gray-300 text-center px-3 line-clamp-4 leading-relaxed">
+                            ${card.isReversed ? card.reversed : card.upright}
+                        </div>
+                        <div class="mt-2 flex gap-1 flex-wrap justify-center opacity-60">
+                            ${card.keywords.map(k => `<span class="text-[8px] border border-[var(--accent)]/20 px-1 text-gray-400">${k}</span>`).join('')}
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 text-center text-[var(--accent)] font-bold text-sm">${pos}</div>
+            `;
+            return container;
+        }
+
+        function getPositionName(idx) {
+            if (state.mode === 'single') return "核心能量";
+            if (state.mode === 'three') return ["过去", "现在", "未来"][idx];
+            if (state.mode === 'celtic') return ["核心", "挑战", "根基", "过去", "目标", "未来", "自我", "环境", "希望", "结论"][idx];
+            return `牌位 ${idx + 1}`;
+        }
+
+        function generateAIInterpretation() {
+            document.getElementById('ai-loading').classList.add('hidden');
+            const panel = document.getElementById('ai-interpretation');
+            panel.classList.remove('hidden');
+            const target = document.getElementById('interpretation-content');
+            const text = buildInterpretationText();
+            target.innerHTML = '';
+            let i = 0;
+            function type() {
+                if (i < text.length) {
+                    target.innerHTML += text.charAt(i) === '\n' ? '<br>' : text.charAt(i);
+                    i++; setTimeout(type, 20);
+                }
+            }
+            type();
+        }
+
+        function buildInterpretationText() {
+            return `
+关于你所问的“${state.question || '命运转折'}”，牌面显示出一种极其深刻的能量场。
+
+【能量全局观】
+整体来看，你正处于一个能量需要高度整合的阶段。主导这种趋势的核心在于你的内在直觉。
+
+【命理深层解析】
+主要牌向预示着未来三个月内会有显著的外部变动。这不仅仅是环境的迁移，更是认知的重构。
+
+【建议与指引】
+保持内心的宁静。正如星辰始终运行在其轨道上，你需要找回属于自己的节奏。
+
+正如塔罗所示，答案早已在你心中，只需揭开那层薄雾。
+            `;
+        }
+
+        window.onload = () => { initStars(); lucide.createIcons(); router.go('home'); };
+    </script>
+</body>
+</html>
